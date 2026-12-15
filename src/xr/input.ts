@@ -8,7 +8,13 @@ interface PointerSource {
   controller: THREE.XRTargetRaySpace;
   ray: THREE.Line;
   connected: boolean;
+  /** Tracked hand (pinch) rather than a controller. */
+  isHand: boolean;
   hit: Point | null;
+}
+
+function isHandSource(source: XRInputSource | undefined): boolean {
+  return !!source?.hand || !!source?.profiles?.some((p) => p.includes('hand'));
 }
 
 /**
@@ -17,6 +23,8 @@ interface PointerSource {
  * hands share one code path.
  */
 export class XRPointerInput {
+  /** When false, hand input sources are ignored (controllers only). */
+  allowHands = false;
   private readonly sources: PointerSource[] = [];
   private readonly raycaster = new THREE.Raycaster();
   private readonly matrix = new THREE.Matrix4();
@@ -33,15 +41,24 @@ export class XRPointerInput {
       controller.add(ray);
       scene.add(controller);
 
-      const source: PointerSource = { controller, ray, connected: false, hit: null };
-      controller.addEventListener('connected', () => (source.connected = true));
+      const source: PointerSource = {
+        controller,
+        ray,
+        connected: false,
+        isHand: false,
+        hit: null,
+      };
+      controller.addEventListener('connected', (e) => {
+        source.connected = true;
+        source.isHand = isHandSource(e.data);
+      });
       controller.addEventListener('disconnected', () => {
         source.connected = false;
         source.hit = null;
       });
       // selectstart (trigger down / pinch start) feels more responsive than select (release).
       controller.addEventListener('selectstart', () => {
-        if (source.hit) this.onSelect(source.hit);
+        if (source.hit && this.usable(source)) this.onSelect(source.hit);
       });
       this.sources.push(source);
     }
@@ -52,7 +69,7 @@ export class XRPointerInput {
     const hits: Point[] = [];
     for (const s of this.sources) {
       s.hit = null;
-      s.ray.visible = s.connected && this.target.visible;
+      s.ray.visible = this.usable(s) && this.target.visible;
       if (!s.ray.visible) continue;
 
       this.matrix.identity().extractRotation(s.controller.matrixWorld);
@@ -67,6 +84,10 @@ export class XRPointerInput {
       }
     }
     return hits;
+  }
+
+  private usable(s: PointerSource): boolean {
+    return s.connected && (this.allowHands || !s.isHand);
   }
 }
 

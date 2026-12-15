@@ -2,10 +2,17 @@ import type { WebGLRenderer } from 'three';
 
 export type XRSupport = 'immersive-ar' | 'immersive-vr' | 'none';
 
-const SESSION_INIT: XRSessionInit = {
-  requiredFeatures: ['local-floor'],
-  optionalFeatures: ['hand-tracking', 'bounded-floor'],
-};
+export interface SessionOptions {
+  /** Request the 'hand-tracking' feature (can only be chosen at session start). */
+  handTracking: boolean;
+}
+
+export function sessionInit({ handTracking }: SessionOptions): XRSessionInit {
+  return {
+    requiredFeatures: ['local-floor'],
+    optionalFeatures: handTracking ? ['hand-tracking', 'bounded-floor'] : ['bounded-floor'],
+  };
+}
 
 export async function detectXRSupport(): Promise<XRSupport> {
   if (!('xr' in navigator) || !navigator.xr) return 'none';
@@ -25,8 +32,9 @@ export async function detectXRSupport(): Promise<XRSupport> {
 export async function startSession(
   renderer: WebGLRenderer,
   mode: Exclude<XRSupport, 'none'>,
+  options: SessionOptions,
 ): Promise<XRSession> {
-  const session = await navigator.xr!.requestSession(mode, SESSION_INIT);
+  const session = await navigator.xr!.requestSession(mode, sessionInit(options));
   renderer.xr.setReferenceSpaceType('local-floor');
   await renderer.xr.setSession(session);
   return session;
@@ -36,7 +44,8 @@ export async function startSession(
 export function createEnterButton(
   renderer: WebGLRenderer,
   support: XRSupport,
-  onSessionChange: (session: XRSession | null) => void,
+  getOptions: () => SessionOptions,
+  onSessionChange: (session: XRSession | null, options: SessionOptions | null) => void,
 ): HTMLButtonElement {
   const button = document.createElement('button');
   button.className = 'enter-xr';
@@ -57,14 +66,15 @@ export function createEnterButton(
       return;
     }
     try {
-      current = await startSession(renderer, support);
+      const options = getOptions();
+      current = await startSession(renderer, support, options);
       current.addEventListener('end', () => {
         current = null;
         label();
-        onSessionChange(null);
+        onSessionChange(null, null);
       });
       label();
-      onSessionChange(current);
+      onSessionChange(current, options);
     } catch (err) {
       console.error('Failed to start XR session', err);
       button.textContent = 'XR FAILED – RETRY';

@@ -33,7 +33,11 @@ const ROWS: Row[] = [
   { label: 'Sounds', kind: 'toggle', key: 'sounds' },
   { label: 'Location', kind: 'toggle', key: 'location' },
   { label: 'Health', kind: 'toggle', key: 'health' },
+  { label: 'Hand tracking', kind: 'toggle', key: 'handTracking' },
 ];
+
+/** Optional hint shown next to a setting, e.g. when it needs an XR restart. */
+export type RowNote = (key: BoolKey) => string | null;
 
 const PAD = 50;
 const PANEL_X = HUD_W / 2 - 520;
@@ -128,7 +132,10 @@ export class SettingsModal implements Widget {
   private resetArmedAt = -Infinity;
   private now = 0;
 
-  constructor(private readonly store: SettingsStore) {}
+  constructor(
+    private readonly store: SettingsStore,
+    private readonly rowNote: RowNote = () => null,
+  ) {}
 
   get visible(): boolean {
     return this.open;
@@ -256,7 +263,15 @@ export class SettingsModal implements Widget {
       ctx.font = `34px ${MONO_FONT}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(row.label, PANEL_X + PAD + (row.needsMonocolor ? 30 : 0), r.y + ROW_H / 2);
+      const labelX = PANEL_X + PAD + (row.needsMonocolor ? 30 : 0);
+      ctx.fillText(row.label, labelX, r.y + ROW_H / 2);
+      const note = row.kind === 'toggle' ? this.rowNote(row.key as BoolKey) : null;
+      if (note) {
+        const labelW = ctx.measureText(row.label).width;
+        ctx.font = `24px ${MONO_FONT}`;
+        ctx.fillStyle = theme.soft;
+        ctx.fillText(note, labelX + labelW + 24, r.y + ROW_H / 2 + 2);
+      }
       ctx.globalAlpha = 1;
 
       if (row.kind === 'toggle') {

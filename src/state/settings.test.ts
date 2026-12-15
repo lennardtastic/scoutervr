@@ -53,9 +53,10 @@ describe('calibration sanitizing', () => {
 });
 
 describe('SettingsStore', () => {
-  it('defaults to green monocolor off, auto-scout on', () => {
+  it('defaults to green monocolor off, auto-scout on, hand tracking off', () => {
     const s = new SettingsStore(new MemoryStorage()).get();
     expect(s.monocolor).toBe(false);
+    expect(s.handTracking).toBe(false);
     expect(s.monocolorColor).toBe('green');
     expect(s.autoScout).toBe(true);
   });

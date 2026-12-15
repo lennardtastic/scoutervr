@@ -84,8 +84,20 @@ scout.start();
 hud.add(new TargetOverlay(scout));
 hud.add(new ScanButton(scout, () => scout.scan(performance.now())));
 
+// Input: controller rays (+ hand pinch when enabled) in XR, mouse on desktop.
+const xrInput = new XRPointerInput(renderer, scene, hud.mesh, (p) => hud.click(p.x, p.y));
+attachDesktopInput(hud);
+
+/** Whether the running XR session requested hand tracking (null: not in XR). */
+let sessionHands: boolean | null = null;
+
 // Settings: gear button + modal (added last so the modal is on top).
-const modal = new SettingsModal(settings);
+const modal = new SettingsModal(settings, (key) =>
+  // Hand tracking can only be requested when the session starts.
+  key === 'handTracking' && sessionHands === false && settings.get().handTracking
+    ? 're-enter XR to apply'
+    : null,
+);
 hud.add(new SettingsButton(() => modal.toggle()));
 hud.add(modal);
 
@@ -98,11 +110,8 @@ settings.subscribe((s) => {
   gps.visible = s.location;
   healthBar.visible = s.health;
   scout.setAutoMode(s.autoScout);
+  xrInput.allowHands = s.handTracking;
 });
-
-// Input: controller rays + hand pinch in XR, mouse on desktop.
-const xrInput = new XRPointerInput(renderer, scene, hud.mesh, (p) => hud.click(p.x, p.y));
-attachDesktopInput(hud);
 
 const status = document.createElement('div');
 status.className = 'status';
@@ -111,11 +120,17 @@ app.appendChild(status);
 detectXRSupport().then((support) => {
   status.textContent = `XR: ${support}`;
   app.appendChild(
-    createEnterButton(renderer, support, (session) => {
-      status.textContent = session ? 'XR: running' : `XR: ${support}`;
-      hud.setMode(session ? 'xr' : 'desktop');
-      hud.setPointers([]);
-    }),
+    createEnterButton(
+      renderer,
+      support,
+      () => ({ handTracking: settings.get().handTracking }),
+      (session, options) => {
+        sessionHands = options?.handTracking ?? null;
+        status.textContent = session ? 'XR: running' : `XR: ${support}`;
+        hud.setMode(session ? 'xr' : 'desktop');
+        hud.setPointers([]);
+      },
+    ),
   );
 });
 

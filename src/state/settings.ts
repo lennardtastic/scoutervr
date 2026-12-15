@@ -22,6 +22,8 @@ export interface Settings {
   sounds: boolean;
   location: boolean;
   health: boolean;
+  /** Use tracked hands (pinch) as pointers in XR. Off: controllers only. */
+  handTracking: boolean;
   /** Camera → view alignment for scout brackets in XR. */
   calibration: Calibration;
 }
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   sounds: true,
   location: true,
   health: true,
+  handTracking: false,
   calibration: DEFAULT_CALIBRATION,
 });
 

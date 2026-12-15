@@ -19,6 +19,7 @@ const center = (r: { x: number; y: number; w: number; h: number }) =>
 const MONOCOLOR = 0;
 const COLOR = 1;
 const SOUNDS = 3;
+const HAND_TRACKING = 6;
 
 describe('SettingsModal', () => {
   let store: SettingsStore;
@@ -42,6 +43,11 @@ describe('SettingsModal', () => {
     expect(store.get().sounds).toBe(false);
     modal.onClick(...center(rowRect(SOUNDS)));
     expect(store.get().sounds).toBe(true);
+  });
+
+  it('toggles hand tracking', () => {
+    modal.onClick(...center(rowRect(HAND_TRACKING)));
+    expect(store.get().handTracking).toBe(true);
   });
 
   it('ignores the colour picker until monocolor is enabled', () => {
