@@ -127,6 +127,8 @@ Stored settings are checked against the schema and merged over the defaults. `Re
 - **Emulated XR:** IWER for session, controller and hand input.
 - **On device:** Quest 3 through LAN HTTPS or `adb reverse`, then through the GitHub Pages URL.
 
-## Open items to verify during Phase 0
-- Minimum Horizon OS / Quest Browser version that exposes the headset camera to `getUserMedia`, and which camera (left/right) it returns.
-- Usable camera FOV value for bbox projection (the default is calibrated by hand).
+## Phase 0 findings (Quest 3, 2026-12-15) — GO
+- **`getUserMedia` works:** the headset camera feed is live in Quest Browser, and it keeps updating inside an `immersive-ar` session. The video rendered on a head-locked quad moved with the head.
+- **WebXR Raw Camera Access is not available:** `camera-access` is not granted and `XRView.camera` is absent. So `getUserMedia` is the only camera path.
+- `requestVideoFrameCallback` reported about 120 fps in XR. That is likely the display refresh rather than the camera rate. The real camera rate gets measured in Phase 3.
+- Still open: which physical camera (left/right) is returned, and the usable FOV for bbox projection. The default is calibrated by hand in Phase 4.
