@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { LocationService } from './geo/location';
 import { Hud } from './hud/Hud';
 import { loadHudFonts } from './hud/fonts';
 import { Clock } from './hud/widgets/Clock';
 import { Frame } from './hud/widgets/Frame';
+import { GpsReadout } from './hud/widgets/GpsReadout';
 import { createEnterButton, detectXRSupport } from './xr/session';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -24,6 +26,11 @@ camera.add(hud.mesh);
 hud.add(new Frame());
 hud.add(new Clock());
 void loadHudFonts();
+
+// Ask for location up front, before entering XR, so the permission prompt is shown in 2D.
+const location = new LocationService();
+location.start();
+hud.add(new GpsReadout(location));
 
 const status = document.createElement('div');
 status.className = 'status';
