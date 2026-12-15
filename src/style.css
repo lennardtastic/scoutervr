@@ -1,0 +1,13 @@
+:root {
+  color-scheme: dark;
+  --scouter: #39ff6a;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  color: var(--scouter);
+  overflow: hidden;
+}

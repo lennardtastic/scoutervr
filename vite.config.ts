@@ -1,0 +1,13 @@
+import { defineConfig } from 'vitest/config';
+import basicSsl from '@vitejs/plugin-basic-ssl';
+
+// `base: './'` keeps asset URLs relative so the build works from any
+// GitHub Pages sub-path (https://<user>.github.io/<repo>/).
+export default defineConfig(({ command }) => ({
+  base: './',
+  // Self-signed HTTPS for LAN testing on the Quest (WebXR/camera need a secure context).
+  // Set NO_SSL=1 when using `adb reverse` + http://localhost instead.
+  plugins: command === 'serve' && !process.env.NO_SSL ? [basicSsl()] : [],
+  server: { host: true, port: 5173 },
+  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+}));
