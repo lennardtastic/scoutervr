@@ -5,6 +5,8 @@ import { loadHudFonts } from './hud/fonts';
 import { Clock } from './hud/widgets/Clock';
 import { Frame } from './hud/widgets/Frame';
 import { GpsReadout } from './hud/widgets/GpsReadout';
+import { HealthBar } from './hud/widgets/HealthBar';
+import { HealthModel } from './state/health';
 import { createEnterButton, detectXRSupport } from './xr/session';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -31,6 +33,14 @@ void loadHudFonts();
 const location = new LocationService();
 location.start();
 hud.add(new GpsReadout(location));
+
+const health = new HealthModel();
+hud.add(new HealthBar(health));
+
+// Desktop debug: press H to take a hit (scans will drive this in Phase 4).
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'h' || e.key === 'H') health.hit(0.15);
+});
 
 const status = document.createElement('div');
 status.className = 'status';
