@@ -9,6 +9,11 @@ import type { Detection, FromWorker, ToWorker } from './types';
 
 declare const self: DedicatedWorkerGlobalScope;
 
+/** Minimum detector confidence. EfficientDet-Lite0 is conservative with people. */
+const SCORE_THRESHOLD = 0.4;
+/** Ignore people shorter than this fraction of the frame (distant crowds). */
+const MIN_BOX_HEIGHT = 0.12;
+
 let detector: ObjectDetector | null = null;
 let lastTimestamp = 0;
 
@@ -26,8 +31,8 @@ async function create(baseUrl: string, delegate: 'GPU' | 'CPU'): Promise<ObjectD
     },
     canvas: delegate === 'GPU' ? new OffscreenCanvas(1, 1) : undefined,
     runningMode: 'VIDEO',
-    scoreThreshold: 0.5,
-    maxResults: 5,
+    scoreThreshold: SCORE_THRESHOLD,
+    maxResults: 8,
     categoryAllowlist: ['person'],
   });
 }
@@ -58,7 +63,7 @@ function detect(id: number, frame: ImageBitmap, timestamp: number): void {
     const detections: Detection[] = [];
     for (const d of result.detections) {
       const bb = d.boundingBox;
-      if (!bb) continue;
+      if (!bb || bb.height / height < MIN_BOX_HEIGHT) continue;
       detections.push({
         box: {
           x: bb.originX / width,
