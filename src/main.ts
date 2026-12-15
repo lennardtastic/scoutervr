@@ -74,9 +74,10 @@ const scout = new Scout(
     calibration: () => DEFAULT_CALIBRATION,
   },
   {
-    // A 9000 reading is a shock to the system.
+    // A 9000 reading is a shock to the system (at most one hit per 1.5 s, so a crowd
+    // locking at once doesn't wipe out the bar).
     onLock: () => {
-      if (settings.get().health) health.hit(0.12);
+      if (settings.get().health && health.timeSinceHit > 1.5) health.hit(0.08);
     },
   },
 );

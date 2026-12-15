@@ -1,11 +1,20 @@
 import type { Scout, Target } from '../../scout/Scout';
-import { HUD_W } from '../Hud';
+import { HUD_H, HUD_W } from '../Hud';
 import { MONO_FONT, SEGMENT_FONT } from '../fonts';
+import { placeReadouts } from '../layout';
+import type { Rect } from '../ui';
 import type { Theme } from '../theme';
 import type { Widget } from '../widget';
 
 const PAD = 14;
-const READOUT_W = 300;
+const READOUT = { w: 250, h: 96 };
+/** Fixed HUD elements readouts should not cover: HP bar, clock + GPS, Scan, gear. */
+const OBSTACLES: Rect[] = [
+  { x: 40, y: 240, w: 150, h: 720 },
+  { x: HUD_W - 760, y: 60, w: 700, h: 200 },
+  { x: HUD_W / 2 - 260, y: HUD_H - 210, w: 520, h: 170 },
+  { x: HUD_W - 230, y: HUD_H - 230, w: 190, h: 190 },
+];
 
 /** `[ ]` brackets around each scouted person, with the power level readout beside them. */
 export class TargetOverlay implements Widget {
@@ -19,16 +28,26 @@ export class TargetOverlay implements Widget {
   }
 
   draw(ctx: CanvasRenderingContext2D, theme: Theme): void {
-    for (const t of this.scout.targets) this.drawTarget(ctx, theme, t);
+    const targets = this.scout.targets.filter((t) => t.rect.w > 0 && t.rect.h > 0);
+    const boxes = targets.map((t) => ({
+      x: t.rect.x - PAD,
+      y: t.rect.y - PAD,
+      w: t.rect.w + PAD * 2,
+      h: t.rect.h + PAD * 2,
+    }));
+    const readouts = placeReadouts(boxes, READOUT, OBSTACLES);
+    targets.forEach((t, i) => this.drawTarget(ctx, theme, t, boxes[i], readouts[i]));
   }
 
-  private drawTarget(ctx: CanvasRenderingContext2D, theme: Theme, t: Target): void {
+  private drawTarget(
+    ctx: CanvasRenderingContext2D,
+    theme: Theme,
+    t: Target,
+    box: Rect,
+    readout: Rect,
+  ): void {
     const phase = t.reading.phaseAt(this.now);
-    const x = t.rect.x - PAD;
-    const y = t.rect.y - PAD;
-    const w = t.rect.w + PAD * 2;
-    const h = t.rect.h + PAD * 2;
-    if (w <= PAD * 2 || h <= PAD * 2) return;
+    const { x, y, w, h } = box;
 
     // Brackets blink while ramping, glow solid once locked.
     const blink = phase === 'ramping' && Math.floor(this.now / 120) % 2 === 1;
@@ -53,33 +72,32 @@ export class TargetOverlay implements Widget {
 
     if (phase === 'idle') return;
 
-    // Readout to the right of the box, or to the left if it would leave the HUD.
-    const onRight = x + w + 30 + READOUT_W < HUD_W - 40;
-    const rx = onRight ? x + w + 30 : x - 30;
-    const ry = Math.max(80, y + 10);
-    ctx.textAlign = onRight ? 'left' : 'right';
+    const onRight = readout.x >= x + w;
+    const rx = readout.x;
+    const ry = readout.y;
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    // Leader line from the bracket to the readout.
+    // Leader line from the bracket's top corner to the readout.
     ctx.strokeStyle = theme.soft;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(onRight ? x + w : x, y + 20);
-    ctx.lineTo(rx, ry + 4);
+    ctx.lineTo(onRight ? rx : rx + readout.w, ry + 12);
     ctx.stroke();
 
     ctx.fillStyle = theme.soft;
     ctx.font = `600 24px ${MONO_FONT}`;
-    ctx.fillText(phase === 'locked' ? 'POWER LEVEL' : 'SCANNING…', rx, ry + 30);
+    ctx.fillText(phase === 'locked' ? 'POWER LEVEL' : 'SCANNING…', rx, ry + 24);
 
-    ctx.font = `64px ${SEGMENT_FONT}`;
+    ctx.font = `56px ${SEGMENT_FONT}`;
     ctx.fillStyle = theme.dim;
-    ctx.fillText('8888', rx, ry + 104);
+    ctx.fillText('8888', rx, ry + 92);
     ctx.fillStyle = theme.color;
     ctx.shadowColor = theme.color;
     ctx.shadowBlur = phase === 'locked' ? 24 : 10;
     // In DSEG fonts '!' is a digit-width blank, so short numbers stay right-aligned to the ghost 8s.
-    ctx.fillText(String(t.reading.valueAt(this.now)).padStart(4, '!'), rx, ry + 104);
+    ctx.fillText(String(t.reading.valueAt(this.now)).padStart(4, '!'), rx, ry + 92);
     ctx.shadowBlur = 0;
   }
 }
