@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LocationService } from './geo/location';
+import { attachDesktopInput } from './hud/desktopInput';
 import { Hud } from './hud/Hud';
 import { loadHudFonts } from './hud/fonts';
 import { Clock } from './hud/widgets/Clock';
@@ -7,6 +8,7 @@ import { Frame } from './hud/widgets/Frame';
 import { GpsReadout } from './hud/widgets/GpsReadout';
 import { HealthBar } from './hud/widgets/HealthBar';
 import { HealthModel } from './state/health';
+import { XRPointerInput } from './xr/input';
 import { createEnterButton, detectXRSupport } from './xr/session';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -42,6 +44,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'h' || e.key === 'H') health.hit(0.15);
 });
 
+// Input: controller rays + hand pinch in XR, mouse on desktop.
+const xrInput = new XRPointerInput(renderer, scene, hud.mesh, (p) => hud.click(p.x, p.y));
+attachDesktopInput(hud);
+
 const status = document.createElement('div');
 status.className = 'status';
 app.appendChild(status);
@@ -52,6 +58,7 @@ detectXRSupport().then((support) => {
     createEnterButton(renderer, support, (session) => {
       status.textContent = session ? 'XR: running' : `XR: ${support}`;
       hud.setMode(session ? 'xr' : 'desktop');
+      hud.setPointers([]);
     }),
   );
 });
@@ -64,6 +71,7 @@ window.addEventListener('resize', () => {
 });
 
 renderer.setAnimationLoop(() => {
+  if (renderer.xr.isPresenting) hud.setPointers(xrInput.update());
   hud.frame(performance.now());
   renderer.render(scene, camera);
 });

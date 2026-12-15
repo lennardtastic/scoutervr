@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createCurvedPanelGeometry } from './curvedPanel';
 import { theme } from './theme';
-import type { Widget } from './widget';
+import type { Point, Widget } from './widget';
 
 /** HUD canvas resolution (16:9). All widget coordinates use this space. */
 export const HUD_W = 2048;
@@ -28,6 +28,7 @@ export class Hud {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly texture: THREE.CanvasTexture;
   private readonly widgets: Widget[] = [];
+  private pointers: Point[] = [];
   private lastUpdate = 0;
   private lastDraw = -Infinity;
 
@@ -47,6 +48,7 @@ export class Hud {
       new THREE.MeshBasicMaterial({
         map: this.texture,
         transparent: true,
+        side: THREE.DoubleSide,
         depthTest: false,
         depthWrite: false,
       }),
@@ -66,11 +68,45 @@ export class Hud {
     this.canvas.style.display = mode === 'desktop' ? 'block' : 'none';
   }
 
+  /** Current pointer positions in canvas pixels (XR rays or mouse). */
+  setPointers(pointers: Point[]): void {
+    this.pointers = pointers;
+  }
+
+  /** Dispatches a click to the top-most widget under the point. Returns true if handled. */
+  click(x: number, y: number): boolean {
+    const target = this.widgetAt(x, y);
+    target?.onClick?.(x, y);
+    this.lastDraw = -Infinity; // redraw immediately for snappy feedback
+    return !!target;
+  }
+
+  /** True when a clickable widget is under the point (for desktop cursor styling). */
+  isInteractive(x: number, y: number): boolean {
+    return !!this.widgetAt(x, y);
+  }
+
+  /** Later-added widgets are on top, so search back to front. */
+  private widgetAt(x: number, y: number): Widget | undefined {
+    for (let i = this.widgets.length - 1; i >= 0; i--) {
+      const w = this.widgets[i];
+      if (w.visible !== false && w.hitTest?.(x, y)) return w;
+    }
+    return undefined;
+  }
+
   /** Call once per render frame. */
   frame(now: number): void {
     const dt = this.lastUpdate ? Math.min((now - this.lastUpdate) / 1000, 0.1) : 0;
     this.lastUpdate = now;
-    for (const w of this.widgets) w.update?.(now, dt);
+    for (const w of this.widgets) {
+      w.update?.(now, dt);
+      if (w.hitTest) w.hover = null;
+    }
+    for (const p of this.pointers) {
+      const w = this.widgetAt(p.x, p.y);
+      if (w) w.hover = p;
+    }
 
     if (now - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = now;
@@ -86,6 +122,22 @@ export class Hud {
       w.draw(ctx, theme);
       ctx.restore();
     }
+    this.drawCursors(theme);
     this.texture.needsUpdate = true;
+  }
+
+  /** XR pointer cursors (desktop uses the OS cursor instead). */
+  private drawCursors(t: typeof theme): void {
+    if (!this.mesh.visible) return;
+    const { ctx } = this;
+    for (const p of this.pointers) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = t.color;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#000';
+      ctx.stroke();
+    }
   }
 }
