@@ -6,12 +6,16 @@ import { Hud } from './hud/Hud';
 import { loadHudFonts } from './hud/fonts';
 import { Clock } from './hud/widgets/Clock';
 import { Frame } from './hud/widgets/Frame';
+import { ScanButton } from './hud/widgets/ScanButton';
+import { TargetOverlay } from './hud/widgets/TargetOverlay';
 import { GpsReadout } from './hud/widgets/GpsReadout';
 import { HealthBar } from './hud/widgets/HealthBar';
 import { SettingsButton } from './hud/widgets/SettingsButton';
 import { SettingsModal } from './hud/widgets/SettingsModal';
 import { setThemeColor } from './hud/theme';
 import { Lens } from './render/lens';
+import { DEFAULT_CALIBRATION } from './scout/projection';
+import { Scout } from './scout/Scout';
 import { LENS_COLORS, SettingsStore } from './state/settings';
 import { HealthModel } from './state/health';
 import { XRPointerInput } from './xr/input';
@@ -59,8 +63,28 @@ const gps = hud.add(new GpsReadout(location));
 const health = new HealthModel();
 const healthBar = hud.add(new HealthBar(health));
 
-// Settings: gear button + modal (added last so the modal is on top).
 const settings = new SettingsStore();
+
+// Auto-scout: camera → detector worker → tracker → power readings.
+const scout = new Scout(
+  cameraFeed,
+  {
+    isXR: () => renderer.xr.isPresenting,
+    headQuat: () => camera.quaternion.toArray(),
+    calibration: () => DEFAULT_CALIBRATION,
+  },
+  {
+    // A 9000 reading is a shock to the system.
+    onLock: () => {
+      if (settings.get().health) health.hit(0.12);
+    },
+  },
+);
+scout.start();
+hud.add(new TargetOverlay(scout));
+hud.add(new ScanButton(scout, () => scout.scan(performance.now())));
+
+// Settings: gear button + modal (added last so the modal is on top).
 const modal = new SettingsModal(settings);
 hud.add(new SettingsButton(() => modal.toggle()));
 hud.add(modal);
@@ -73,11 +97,7 @@ settings.subscribe((s) => {
   else location.stop();
   gps.visible = s.location;
   healthBar.visible = s.health;
-});
-
-// Desktop debug: press H to take a hit (scans will drive this in Phase 4).
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'h' || e.key === 'H') health.hit(0.15);
+  scout.setAutoMode(s.autoScout);
 });
 
 // Input: controller rays + hand pinch in XR, mouse on desktop.
@@ -108,6 +128,8 @@ window.addEventListener('resize', () => {
 
 renderer.setAnimationLoop(() => {
   if (renderer.xr.isPresenting) hud.setPointers(xrInput.update());
-  hud.frame(performance.now());
+  const now = performance.now();
+  scout.update(now);
+  hud.frame(now);
   renderer.render(scene, camera);
 });
