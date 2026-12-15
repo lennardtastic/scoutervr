@@ -144,6 +144,13 @@ Stored settings are checked against the schema and merged over the defaults. `Re
 - `requestVideoFrameCallback` reported about 120 fps in XR. That is likely the display refresh rather than the camera rate. The real camera rate gets measured in Phase 3.
 - Still open: which physical camera (left/right) is returned, and the usable FOV for bbox projection. The default is calibrated by hand in Phase 4.
 
+## Status (2026-12-15)
+
+- Phases 0–4 are done and deployed. Phase 3 shipped the tint lens only (true mono deferred).
+- **Model:** EfficientDet-Lite0 **float16** (7.2 MB) instead of int8. In a desktop test it scored people about 0.15 higher, which matters at the 0.4 threshold. Boxes under 12% of frame height are ignored.
+- **Calibration:** the XR bracket alignment defaults to an 80° camera FOV with no offsets. Tune it on the device via Settings → Calibrate, then bake the values in as new defaults.
+- **Next:** Phase 5 (Web Audio scouter sounds, perf pass, README).
+
 ## Backlog
 
 - **True mono mode** (deferred): show the `getUserMedia` headset feed on a head-locked quad through a luminance → single-colour shader. Needs FOV/offset calibration so the feed lines up with the real view.
