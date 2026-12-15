@@ -6,21 +6,29 @@
     <title>ScouterVR – camera spike</title>
     <link rel="stylesheet" href="../src/style.css" />
     <style>
-      body { overflow: auto; padding: 16px; }
+      /* Override the app's fullscreen, non-scrolling layout: this is a normal document page. */
+      html, body { height: auto; min-height: 100%; overflow: auto; }
+      body { padding: 0 16px 16px; }
+      /* Controls stay pinned at the top so they remain clickable whatever the content height. */
+      .controls { position: sticky; top: 0; z-index: 1; background: #000; padding: 12px 0 8px; border-bottom: 1px solid var(--scouter); }
+      .controls h1 { font-size: 18px; margin: 0 0 4px; }
+      .controls p { margin: 0 0 8px; font-size: 13px; }
       button { font: inherit; color: var(--scouter); background: #000; border: 1px solid var(--scouter); padding: 8px 14px; margin: 4px 4px 4px 0; cursor: pointer; }
-      video { width: 100%; max-width: 640px; border: 1px solid var(--scouter); display: block; margin: 8px 0; }
+      #devices { display: flex; flex-wrap: wrap; }
+      video { max-width: 100%; max-height: 35vh; border: 1px solid var(--scouter); display: block; margin: 8px 0; }
       pre { white-space: pre-wrap; font-size: 13px; }
-      #devices button { display: block; }
     </style>
   </head>
   <body>
-    <h1>Camera feasibility spike</h1>
-    <p>Run on the Quest 3 in Quest Browser. Allow the camera / headset cameras prompt.</p>
-    <button id="list">1 · List cameras</button>
-    <div id="devices"></div>
+    <div class="controls">
+      <h1>Camera feasibility spike</h1>
+      <p>Run on the Quest 3 in Quest Browser. Allow the camera / headset cameras prompt.</p>
+      <button id="list">1 · List cameras</button>
+      <button id="xr">2 · Enter immersive-ar with camera quad</button>
+      <button id="copy">Copy log</button>
+      <div id="devices"></div>
+    </div>
     <video id="video" playsinline muted></video>
-    <button id="xr">2 · Enter immersive-ar with camera quad</button>
-    <button id="copy">Copy log</button>
     <pre id="log"></pre>
     <script type="module" src="./camera.ts"></script>
   </body>
