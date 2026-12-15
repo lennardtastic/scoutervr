@@ -8,10 +8,10 @@ export const HUD_W = 2048;
 export const HUD_H = 1152;
 
 /** Distance from the eye to the HUD surface in metres. */
-const RADIUS = 1.2;
+export const RADIUS = 1.2;
 /** Arc width of the panel in metres (~76° horizontal field). */
-const PANEL_W = 1.6;
-const PANEL_H = (PANEL_W * HUD_H) / HUD_W;
+export const PANEL_W = 1.6;
+export const PANEL_H = (PANEL_W * HUD_H) / HUD_W;
 /** Redraw/upload rate cap: re-uploading a 2K texture every 90 Hz frame is wasteful. */
 const REDRAW_MS = 1000 / 30;
 
