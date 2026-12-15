@@ -23,7 +23,6 @@ interface Row {
 const ROWS: Row[] = [
   { label: 'Monocolor lens', kind: 'toggle', key: 'monocolor' },
   { label: 'Lens colour', kind: 'color', key: 'monocolorColor', needsMonocolor: true },
-  { label: 'True mono (camera)', kind: 'toggle', key: 'trueMono', needsMonocolor: true },
   { label: 'Auto-scout', kind: 'toggle', key: 'autoScout' },
   { label: 'Sounds', kind: 'toggle', key: 'sounds' },
   { label: 'Location', kind: 'toggle', key: 'location' },

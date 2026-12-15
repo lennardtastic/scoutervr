@@ -15,8 +15,6 @@ export interface Settings {
   monocolor: boolean;
   /** Lens colour (also the HUD colour while monocolor is on). */
   monocolorColor: LensColor;
-  /** Use the camera feed + shader for a true single-colour image instead of a tint. */
-  trueMono: boolean;
   /** Automatically scan detected people; when off, the Scan button triggers scans. */
   autoScout: boolean;
   sounds: boolean;
@@ -27,7 +25,6 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   monocolor: false,
   monocolorColor: 'green',
-  trueMono: false,
   autoScout: true,
   sounds: true,
   location: true,

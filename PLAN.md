@@ -4,17 +4,17 @@ A WebXR scouter HUD for Meta Quest 3, served as a static site from GitHub Pages.
 
 ## Decisions (agreed)
 
-| #   | Topic        | Decision                                                                                                                                                                                                                            |
-| --- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Monocolor    | **Hybrid.** Default is native passthrough plus a translucent tint layer. An optional "True mono" mode shows the headset camera feed (`getUserMedia`) on a quad with a single-colour shader. Detection always reads the camera feed. |
-| 2   | Stack        | **Three.js + TypeScript + Vite**                                                                                                                                                                                                    |
-| 3   | Detection    | **MediaPipe Tasks Vision** – EfficientDet-Lite0 object detector, filtered to `person`. WASM and model are bundled in the repo, so inference runs on-device with no network calls.                                                   |
-| 4   | Scan trigger | **The setting picks the mode.** Auto-scout ON: each new person is scanned automatically. OFF: the Scan button runs one scan. The Scan button is always visible.                                                                     |
-| 5   | Sound        | **Synthesized with Web Audio** (beeps, rising whine, lock blip). Optional override files in `public/sfx/` that you add yourself; these are gitignored.                                                                              |
-| 6   | Health       | **Mock.** Starts at 100%, takes a hit on each scan, and slowly regenerates.                                                                                                                                                         |
-| 7   | HUD & input  | **Head-locked** curved panel about 1.2 m away. Input by controller ray **and** hand-tracking pinch.                                                                                                                                 |
-| –   | Power level  | Always locks at **9000** after the ramp animation.                                                                                                                                                                                  |
-| –   | Clock        | 24h `HH:MM:SS`, segment font (DSEG7, OFL licence).                                                                                                                                                                                  |
+| #   | Topic        | Decision                                                                                                                                                                                                                                                                               |
+| --- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Monocolor    | **Hybrid.** Default is native passthrough plus a translucent tint layer. An optional "True mono" mode shows the headset camera feed (`getUserMedia`) on a quad with a single-colour shader. Detection always reads the camera feed. _True mono is deferred (2026-12-15); see Backlog._ |
+| 2   | Stack        | **Three.js + TypeScript + Vite**                                                                                                                                                                                                                                                       |
+| 3   | Detection    | **MediaPipe Tasks Vision** – EfficientDet-Lite0 object detector, filtered to `person`. WASM and model are bundled in the repo, so inference runs on-device with no network calls.                                                                                                      |
+| 4   | Scan trigger | **The setting picks the mode.** Auto-scout ON: each new person is scanned automatically. OFF: the Scan button runs one scan. The Scan button is always visible.                                                                                                                        |
+| 5   | Sound        | **Synthesized with Web Audio** (beeps, rising whine, lock blip). Optional override files in `public/sfx/` that you add yourself; these are gitignored.                                                                                                                                 |
+| 6   | Health       | **Mock.** Starts at 100%, takes a hit on each scan, and slowly regenerates.                                                                                                                                                                                                            |
+| 7   | HUD & input  | **Head-locked** curved panel about 1.2 m away. Input by controller ray **and** hand-tracking pinch.                                                                                                                                                                                    |
+| –   | Power level  | Always locks at **9000** after the ramp animation.                                                                                                                                                                                                                                     |
+| –   | Clock        | 24h `HH:MM:SS`, segment font (DSEG7, OFL licence).                                                                                                                                                                                                                                     |
 
 ## Technical constraints and how they are handled
 
@@ -32,7 +32,7 @@ src/
   xr/session.ts           # immersive-ar session, reference spaces, enter/exit button
   xr/input.ts             # controller rays + hand pinch → unified pointer events
   camera/feed.ts          # getUserMedia (headset cam / webcam) → VideoTexture + ImageBitmap
-  render/passthrough.ts   # tint overlay quad + "true mono" camera quad
+  render/lens.ts          # monocolor tint overlay
   render/shaders/mono.glsl# luminance → single-colour ramp
   hud/Hud.ts              # curved head-locked panel; CanvasTexture-based 2D HUD
   hud/widgets/            # Clock, Gps, HealthBar, ScanButton, SettingsButton, Brackets, PowerReadout
@@ -59,7 +59,6 @@ public/
 {
   monocolor: boolean; // default false
   monocolorColor: 'green' | 'red' | 'purple' | 'blue' | 'yellow'; // default 'green'
-  trueMono: boolean; // default false (camera-feed shader mode)
   autoScout: boolean; // default true
   sounds: boolean; // default true
   location: boolean; // default true
@@ -115,7 +114,6 @@ Stored settings are checked against the schema and merged over the defaults. `Re
 **Phase 3 – Lens**
 
 - `feat(render): monocolor tint overlay`
-- `feat(render): true-mono camera feed shader mode`
 
 **Phase 4 – Auto-scout**
 
@@ -145,3 +143,7 @@ Stored settings are checked against the schema and merged over the defaults. `Re
 - **WebXR Raw Camera Access is not available:** `camera-access` is not granted and `XRView.camera` is absent. So `getUserMedia` is the only camera path.
 - `requestVideoFrameCallback` reported about 120 fps in XR. That is likely the display refresh rather than the camera rate. The real camera rate gets measured in Phase 3.
 - Still open: which physical camera (left/right) is returned, and the usable FOV for bbox projection. The default is calibrated by hand in Phase 4.
+
+## Backlog
+
+- **True mono mode** (deferred): show the `getUserMedia` headset feed on a head-locked quad through a luminance → single-colour shader. Needs FOV/offset calibration so the feed lines up with the real view.

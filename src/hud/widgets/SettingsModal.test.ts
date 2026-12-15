@@ -8,7 +8,7 @@ const center = (r: { x: number; y: number; w: number; h: number }) =>
 // Row indices as declared in SettingsModal.
 const MONOCOLOR = 0;
 const COLOR = 1;
-const SOUNDS = 4;
+const SOUNDS = 3;
 
 describe('SettingsModal', () => {
   let store: SettingsStore;
