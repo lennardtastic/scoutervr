@@ -14,7 +14,37 @@ body {
 canvas {
   display: block;
 }
+#app > canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+.stage {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+}
+.stage-back {
+  z-index: 0;
+}
+.stage-front {
+  z-index: 2;
+}
+.camera-feed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.camera-feed.mirrored {
+  transform: scaleX(-1);
+}
 .enter-xr {
+  z-index: 3;
   position: fixed;
   left: 50%;
   bottom: 32px;
@@ -33,6 +63,7 @@ canvas {
   cursor: default;
 }
 .status {
+  z-index: 3;
   position: fixed;
   top: 12px;
   left: 12px;
@@ -40,6 +71,7 @@ canvas {
   opacity: 0.8;
 }
 .spike-link {
+  z-index: 3;
   position: fixed;
   top: 12px;
   right: 12px;
@@ -47,10 +79,9 @@ canvas {
   color: var(--scouter);
 }
 .hud-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   pointer-events: none;
 }

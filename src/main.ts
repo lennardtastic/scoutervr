@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CameraFeed } from './camera/feed';
 import { LocationService } from './geo/location';
 import { attachDesktopInput } from './hud/desktopInput';
 import { Hud } from './hud/Hud';
@@ -24,7 +25,19 @@ renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setClearColor(0x000000, 0);
 renderer.xr.enabled = true;
-app.appendChild(renderer.domElement);
+
+// Desktop layering (back → front): camera video, WebGL (lens tint), HUD canvas.
+// The two stages share the same 16:9 box so detections line up with the video.
+const backStage = document.createElement('div');
+backStage.className = 'stage stage-back';
+const frontStage = document.createElement('div');
+frontStage.className = 'stage stage-front';
+app.append(backStage, renderer.domElement, frontStage);
+
+// Camera: ask early (in 2D) so the permission prompt isn't needed inside XR.
+const cameraFeed = new CameraFeed();
+backStage.appendChild(cameraFeed.video);
+void cameraFeed.start();
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 50);
@@ -33,7 +46,7 @@ scene.add(camera); // children of the camera are head-locked
 const lens = new Lens();
 camera.add(lens.mesh);
 
-const hud = new Hud(app);
+const hud = new Hud(frontStage);
 camera.add(hud.mesh);
 hud.add(new Frame());
 hud.add(new Clock());
