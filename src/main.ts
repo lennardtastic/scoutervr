@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Hud } from './hud/Hud';
+import { loadHudFonts } from './hud/fonts';
+import { Clock } from './hud/widgets/Clock';
 import { Frame } from './hud/widgets/Frame';
 import { createEnterButton, detectXRSupport } from './xr/session';
 
@@ -20,6 +22,8 @@ scene.add(camera); // children of the camera are head-locked
 const hud = new Hud(app);
 camera.add(hud.mesh);
 hud.add(new Frame());
+hud.add(new Clock());
+void loadHudFonts();
 
 const status = document.createElement('div');
 status.className = 'status';
