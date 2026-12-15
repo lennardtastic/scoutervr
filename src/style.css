@@ -11,3 +11,31 @@ body {
   color: var(--scouter);
   overflow: hidden;
 }
+canvas {
+  display: block;
+}
+.enter-xr {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  padding: 14px 28px;
+  font: inherit;
+  font-size: 18px;
+  letter-spacing: 0.15em;
+  color: var(--scouter);
+  background: rgba(0, 0, 0, 0.6);
+  border: 2px solid var(--scouter);
+  cursor: pointer;
+}
+.enter-xr:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.status {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  font-size: 12px;
+  opacity: 0.8;
+}
