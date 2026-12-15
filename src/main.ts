@@ -10,6 +10,7 @@ import { HealthBar } from './hud/widgets/HealthBar';
 import { SettingsButton } from './hud/widgets/SettingsButton';
 import { SettingsModal } from './hud/widgets/SettingsModal';
 import { setThemeColor } from './hud/theme';
+import { Lens } from './render/lens';
 import { LENS_COLORS, SettingsStore } from './state/settings';
 import { HealthModel } from './state/health';
 import { XRPointerInput } from './xr/input';
@@ -28,6 +29,9 @@ app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 50);
 scene.add(camera); // children of the camera are head-locked
+
+const lens = new Lens();
+camera.add(lens.mesh);
 
 const hud = new Hud(app);
 camera.add(hud.mesh);
@@ -51,6 +55,7 @@ hud.add(modal);
 settings.subscribe((s) => {
   // The HUD takes on the lens colour while monocolor is on; classic green otherwise.
   setThemeColor(s.monocolor ? LENS_COLORS[s.monocolorColor] : LENS_COLORS.green);
+  lens.set(s.monocolor, LENS_COLORS[s.monocolorColor]);
   if (s.location) location.start();
   else location.stop();
   gps.visible = s.location;
