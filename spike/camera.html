@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ScouterVR – camera spike</title>
+    <link rel="stylesheet" href="../src/style.css" />
+    <style>
+      body { overflow: auto; padding: 16px; }
+      button { font: inherit; color: var(--scouter); background: #000; border: 1px solid var(--scouter); padding: 8px 14px; margin: 4px 4px 4px 0; cursor: pointer; }
+      video { width: 100%; max-width: 640px; border: 1px solid var(--scouter); display: block; margin: 8px 0; }
+      pre { white-space: pre-wrap; font-size: 13px; }
+      #devices button { display: block; }
+    </style>
+  </head>
+  <body>
+    <h1>Camera feasibility spike</h1>
+    <p>Run on the Quest 3 in Quest Browser. Allow the camera / headset cameras prompt.</p>
+    <button id="list">1 · List cameras</button>
+    <div id="devices"></div>
+    <video id="video" playsinline muted></video>
+    <button id="xr">2 · Enter immersive-ar with camera quad</button>
+    <button id="copy">Copy log</button>
+    <pre id="log"></pre>
+    <script type="module" src="./camera.ts"></script>
+  </body>
+</html>
