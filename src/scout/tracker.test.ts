@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { iou, Tracker } from './tracker';
 import type { Box } from './types';
 
-const det = (x: number, y: number, w = 0.2, h = 0.5) => ({ box: { x, y, w, h }, score: 0.9 });
+const det = (x: number, y: number, w = 0.2, h = 0.5, score = 0.9) => ({
+  box: { x, y, w, h },
+  score,
+});
 
 describe('iou', () => {
   const a: Box = { x: 0, y: 0, w: 1, h: 1 };
@@ -63,5 +66,15 @@ describe('Tracker', () => {
     t.update([det(0.1, 0.2)], 0);
     const [track] = t.update([det(0.2, 0.2)], 100);
     expect(track.box.x).toBeCloseTo(0.15);
+  });
+
+  it('needs a strong detection to start a track, but keeps it with weaker ones', () => {
+    const t = new Tracker({ newTrackScore: 0.4 });
+    expect(t.update([det(0.1, 0.2, 0.2, 0.5, 0.3)], 0)).toHaveLength(0);
+    const [track] = t.update([det(0.1, 0.2, 0.2, 0.5, 0.6)], 100);
+    t.update([det(0.1, 0.2, 0.2, 0.5, 0.3)], 200);
+    expect(t.tracks).toHaveLength(1);
+    expect(t.tracks[0].id).toBe(track.id);
+    expect(t.tracks[0].hits).toBe(2);
   });
 });

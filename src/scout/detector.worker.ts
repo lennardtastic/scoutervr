@@ -9,8 +9,12 @@ import type { Detection, FromWorker, ToWorker } from './types';
 
 declare const self: DedicatedWorkerGlobalScope;
 
-/** Minimum detector confidence. EfficientDet-Lite0 is conservative with people. */
-const SCORE_THRESHOLD = 0.4;
+/**
+ * Minimum detector confidence returned to the main thread. Kept low on purpose:
+ * the tracker requires 0.4 to start a track but lets weaker detections keep an
+ * existing one alive (hysteresis). EfficientDet-Lite0 is conservative with people.
+ */
+const SCORE_THRESHOLD = 0.25;
 /** Ignore people shorter than this fraction of the frame (distant crowds). */
 const MIN_BOX_HEIGHT = 0.12;
 

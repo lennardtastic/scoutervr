@@ -19,9 +19,20 @@ export interface TrackerOptions {
   smoothing: number;
   /** Matched frames before a track counts as confirmed (filters one-frame false positives). */
   minHits: number;
+  /**
+   * Minimum score to *start* a track. Weaker detections may still update an
+   * existing track (hysteresis), so a person hovering around the threshold doesn't flicker.
+   */
+  newTrackScore: number;
 }
 
-const DEFAULTS: TrackerOptions = { iouThreshold: 0.3, maxAgeMs: 1000, smoothing: 0.6, minHits: 2 };
+const DEFAULTS: TrackerOptions = {
+  iouThreshold: 0.3,
+  maxAgeMs: 1500,
+  smoothing: 0.6,
+  minHits: 2,
+  newTrackScore: 0.4,
+};
 
 export function iou(a: Box, b: Box): number {
   const x1 = Math.max(a.x, b.x);
@@ -85,7 +96,7 @@ export class Tracker {
     }
 
     detections.forEach((det, d) => {
-      if (usedDets.has(d)) return;
+      if (usedDets.has(d) || det.score < this.opts.newTrackScore) return;
       this.list.push({
         id: this.nextId++,
         box: { ...det.box },
