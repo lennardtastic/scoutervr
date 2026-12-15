@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Hud } from './hud/Hud';
+import { Frame } from './hud/widgets/Frame';
 import { createEnterButton, detectXRSupport } from './xr/session';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -15,13 +17,9 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 50);
 scene.add(camera); // children of the camera are head-locked
 
-// Temporary head-locked reticle to prove passthrough + rendering work (replaced by the HUD).
-const reticle = new THREE.Mesh(
-  new THREE.RingGeometry(0.03, 0.035, 48),
-  new THREE.MeshBasicMaterial({ color: 0x39ff6a, transparent: true, opacity: 0.85 }),
-);
-reticle.position.set(0, 0, -1.2);
-camera.add(reticle);
+const hud = new Hud(app);
+camera.add(hud.mesh);
+hud.add(new Frame());
 
 const status = document.createElement('div');
 status.className = 'status';
@@ -32,6 +30,7 @@ detectXRSupport().then((support) => {
   app.appendChild(
     createEnterButton(renderer, support, (session) => {
       status.textContent = session ? 'XR: running' : `XR: ${support}`;
+      hud.setMode(session ? 'xr' : 'desktop');
     }),
   );
 });
@@ -43,7 +42,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-renderer.setAnimationLoop((time) => {
-  reticle.rotation.z = time / 1000;
+renderer.setAnimationLoop(() => {
+  hud.frame(performance.now());
   renderer.render(scene, camera);
 });
