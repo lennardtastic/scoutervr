@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HUD_H, HUD_W, PANEL_W, RADIUS } from '../hud/Hud';
 import {
+  alignOffsets,
   DEFAULT_CALIBRATION,
   headShift,
   projectBoxDesktop,
@@ -88,5 +89,25 @@ describe('headShift', () => {
 
   it('shifts content down when the head tilts up', () => {
     expect(headShift(q(0, 0), q(0, 8)).pitch).toBeCloseTo((-8 * Math.PI) / 180);
+  });
+});
+
+describe('alignOffsets', () => {
+  it('moves a projected point onto the pointed-at spot', () => {
+    const start = { ...calib, offsetXDeg: 0, offsetYDeg: 0 };
+    const from = projectPointXR(0.5, 0.5, 4 / 3, start);
+    const to = { x: from.x + 120, y: from.y - 80 };
+    const aligned = alignOffsets(start, from, to);
+    const moved = projectPointXR(0.5, 0.5, 4 / 3, aligned);
+    // Offsets snap to 0.5° steps (~13 px on the HUD), so allow that much slack.
+    expect(Math.abs(moved.x - to.x)).toBeLessThan(14);
+    expect(Math.abs(moved.y - to.y)).toBeLessThan(14);
+    expect(aligned.hfovDeg).toBe(start.hfovDeg);
+  });
+
+  it('accumulates onto existing offsets', () => {
+    const start = { ...calib, offsetXDeg: 2, offsetYDeg: -1 };
+    const p = projectPointXR(0.5, 0.5, 4 / 3, start);
+    expect(alignOffsets(start, p, p)).toEqual(start);
   });
 });

@@ -1,6 +1,6 @@
 import { HUD_H, HUD_W, PANEL_H, PANEL_W, RADIUS } from '../hud/Hud';
 import type { Rect } from '../hud/ui';
-import type { Calibration } from './calibration';
+import { clampCalibration, type Calibration } from './calibration';
 import type { Box } from './types';
 
 export { DEFAULT_CALIBRATION, type Calibration } from './calibration';
@@ -122,4 +122,32 @@ function rotate(q: Q, v: [number, number, number]): [number, number, number] {
     v[1] + w * ty + (z * tx - x * tz),
     v[2] + w * tz + (x * ty - y * tx),
   ];
+}
+
+/** Inverse of the XR projection's angle → canvas mapping (radians). */
+function canvasToAngles(p: { x: number; y: number }): { yaw: number; elevation: number } {
+  const arc = ((p.x - HUD_W / 2) / HUD_W) * PANEL_W;
+  const height = ((HUD_H / 2 - p.y) / HUD_H) * PANEL_H;
+  return { yaw: arc / RADIUS, elevation: Math.atan(height / RADIUS) };
+}
+
+/**
+ * Point-to-align: returns calibration offsets that move a bracket centred at
+ * `from` (HUD canvas px) to `to` (where the user pointed at the real person).
+ */
+export function alignOffsets(
+  calib: Calibration,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Calibration {
+  const a = canvasToAngles(from);
+  const b = canvasToAngles(to);
+  return {
+    ...calib,
+    offsetXDeg: clampCalibration('offsetXDeg', calib.offsetXDeg + (b.yaw - a.yaw) / DEG),
+    offsetYDeg: clampCalibration(
+      'offsetYDeg',
+      calib.offsetYDeg + (b.elevation - a.elevation) / DEG,
+    ),
+  };
 }

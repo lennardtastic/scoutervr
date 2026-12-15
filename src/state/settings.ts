@@ -19,6 +19,8 @@ export interface Settings {
   monocolorColor: LensColor;
   /** Automatically scan detected people; when off, the Scan button triggers scans. */
   autoScout: boolean;
+  /** Never drop the scouted person; hold the brackets at their last position (helps calibration). */
+  persistentTracking: boolean;
   sounds: boolean;
   location: boolean;
   health: boolean;
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   monocolor: false,
   monocolorColor: 'green',
   autoScout: true,
+  persistentTracking: false,
   sounds: true,
   location: true,
   health: true,

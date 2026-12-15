@@ -16,6 +16,7 @@ import { SettingsModal } from './hud/widgets/SettingsModal';
 import { setThemeColor } from './hud/theme';
 import { Lens } from './render/lens';
 import { RAMP_MS } from './scout/powerLevel';
+import { alignOffsets } from './scout/projection';
 import { Scout } from './scout/Scout';
 import { LENS_COLORS, SettingsStore } from './state/settings';
 import { HealthModel } from './state/health';
@@ -79,6 +80,7 @@ const scout = new Scout(
     isXR: () => renderer.xr.isPresenting,
     headQuat: () => camera.quaternion.toArray(),
     calibration: () => settings.get().calibration,
+    persistent: () => settings.get().persistentTracking,
   },
   {
     // A 9000 reading is a shock to the system (at most one hit per 1.5 s, so a crowd
@@ -105,11 +107,21 @@ attachDesktopInput(hud, () => sfx.play('click'));
 let sessionHands: boolean | null = null;
 
 // Settings: gear button + modal (added last so the modal is on top).
-const modal = new SettingsModal(settings, (key) =>
-  // Hand tracking can only be requested when the session starts.
-  key === 'handTracking' && sessionHands === false && settings.get().handTracking
-    ? 're-enter XR to apply'
-    : null,
+const modal = new SettingsModal(
+  settings,
+  (key) =>
+    // Hand tracking can only be requested when the session starts.
+    key === 'handTracking' && sessionHands === false && settings.get().handTracking
+      ? 're-enter XR to apply'
+      : null,
+  // Point-to-align: shift the calibration so the bracket centre lands where you pointed.
+  (p) => {
+    const target = scout.targets[0];
+    if (!target || !renderer.xr.isPresenting) return;
+    const from = { x: target.rect.x + target.rect.w / 2, y: target.rect.y + target.rect.h / 2 };
+    const s = settings.get();
+    settings.update({ calibration: alignOffsets(s.calibration, from, p) });
+  },
 );
 hud.add(new SettingsButton(() => modal.toggle()));
 hud.add(modal);

@@ -19,6 +19,8 @@ export interface Target {
   /** Bounding rect in HUD canvas pixels. */
   rect: Rect;
   reading: PowerReading;
+  /** Not detected right now; shown at its last known position (persistent tracking). */
+  held: boolean;
 }
 
 export type ScoutStatus =
@@ -29,19 +31,13 @@ export interface ScoutEnv {
   /** Current head orientation quaternion [x, y, z, w]. */
   headQuat(): number[];
   calibration(): Calibration;
+  /** Keep the target indefinitely, holding it at its last position when not detected. */
+  persistent(): boolean;
 }
 
 export interface ScoutHooks {
   onRampStart?(target: Target): void;
   onLock?(target: Target): void;
-}
-
-/** The one person currently being scouted. */
-interface Primary {
-  id: number;
-  reading: PowerReading;
-  lastBox: Box;
-  lastSeen: number;
 }
 
 interface FrameMeta {
@@ -52,6 +48,16 @@ interface FrameMeta {
   xr: boolean;
 }
 
+/** The one person currently being scouted. */
+interface Primary {
+  id: number;
+  reading: PowerReading;
+  lastBox: Box;
+  /** Frame the box came from: its head pose keeps a held box world-stable. */
+  meta: FrameMeta;
+  lastSeen: number;
+}
+
 /**
  * Auto-scout orchestration: camera → detector worker → tracker → one primary
  * target → power reading → HUD-space target. Only one person is scouted at a time
@@ -59,6 +65,7 @@ interface FrameMeta {
  *  - Auto mode: detection runs continuously; each new primary target is scanned.
  *  - Manual mode: idle until scan(); then the primary found within ACQUIRE_MS is
  *    scanned and shown until HOLD_MS after its reading locks.
+ *  - Persistent tracking: the primary is never dropped; Scan releases it.
  */
 export class Scout {
   autoMode = true;
@@ -105,8 +112,21 @@ export class Scout {
     if (on) this.activeUntil = -Infinity;
   }
 
-  /** Scan button: rescan the target in auto mode; open an acquisition window in manual mode. */
+  /**
+   * Scan button.
+   *  - Persistent: release the held target and acquire (and scan) the best one in view.
+   *  - Auto: rescan the current target.
+   *  - Manual: open an acquisition window.
+   */
   scan(now: number): void {
+    if (!this.autoMode) {
+      this.acquireUntil = now + ACQUIRE_MS;
+      this.activeUntil = Math.max(this.activeUntil, now + ACQUIRE_MS + RAMP_MS + HOLD_MS);
+    }
+    if (this.env.persistent()) {
+      this.primary = null;
+      return;
+    }
     if (this.autoMode) {
       const target = this.targets[0];
       if (target) {
@@ -115,14 +135,14 @@ export class Scout {
       }
       return;
     }
-    this.acquireUntil = now + ACQUIRE_MS;
-    this.activeUntil = Math.max(this.activeUntil, now + ACQUIRE_MS + RAMP_MS + HOLD_MS);
-    // Rescan a target that is still up; otherwise the next one found starts fresh.
+    // Manual: rescan a target that is still up; otherwise the next one found starts fresh.
     if (this.primary) this.primary.reading = new PowerReading();
   }
 
   private get active(): boolean {
-    return this.autoMode || this.now < this.activeUntil;
+    if (this.autoMode || this.now < this.activeUntil) return true;
+    // A persistent target keeps the scouter running in manual mode too.
+    return this.env.persistent() && this.primary !== null;
   }
 
   update(now: number): void {
@@ -148,15 +168,28 @@ export class Scout {
     }
     this.tracker.prune(now);
 
+    const persistent = this.env.persistent();
     const canAcquire = this.autoMode || now < this.acquireUntil;
     const confirmed = this.tracker.tracks.filter((t) => this.tracker.isConfirmed(t));
     const p = this.primary;
-    const recent = p && now - p.lastSeen <= CONTINUITY_MS ? p : null;
-    const choice = choosePrimary(confirmed, recent?.id ?? null, recent?.lastBox ?? null);
+    const recent = p && (persistent || now - p.lastSeen <= CONTINUITY_MS) ? p : null;
+    const choice = choosePrimary(
+      confirmed,
+      recent?.id ?? null,
+      recent?.lastBox ?? null,
+      persistent ? Infinity : undefined,
+    );
 
     if (!choice) {
       if (p && !recent) this.primary = null;
-      this.targets = [];
+      // Persistent: keep showing the target where it was last seen.
+      if (recent && persistent) {
+        const held = this.toTarget(recent, true);
+        if (recent.reading.consumeLock(now)) this.hooks.onLock?.(held);
+        this.targets = [held];
+      } else {
+        this.targets = [];
+      }
       return;
     }
     const track = confirmed.find((t) => t.id === choice.id)!;
@@ -165,7 +198,7 @@ export class Scout {
     } else {
       // A different person. Don't jump to them while the old target may still come
       // back (anti-hunting), and only if we're allowed to acquire.
-      if (recent || !canAcquire) {
+      if (recent || !canAcquire || !this.lastMeta) {
         this.targets = [];
         return;
       }
@@ -173,18 +206,16 @@ export class Scout {
         id: track.id,
         reading: new PowerReading(),
         lastBox: track.box,
+        meta: this.lastMeta,
         lastSeen: now,
       };
     }
     const primary = this.primary!;
     primary.lastBox = { ...track.box };
+    if (this.lastMeta) primary.meta = this.lastMeta;
     primary.lastSeen = now;
 
-    const target: Target = {
-      id: primary.id,
-      rect: this.project(track.box),
-      reading: primary.reading,
-    };
+    const target = this.toTarget(primary, false);
     if (!primary.reading.started && canAcquire) {
       primary.reading.start(now);
       this.hooks.onRampStart?.(target);
@@ -197,15 +228,22 @@ export class Scout {
     this.targets = this.autoMode || primary.reading.started ? [target] : [];
   }
 
+  private toTarget(primary: Primary, held: boolean): Target {
+    return {
+      id: primary.id,
+      rect: this.project(primary.lastBox, primary.meta),
+      reading: primary.reading,
+      held,
+    };
+  }
+
   private onFrame({ detections, meta }: FrameResult<FrameMeta>): void {
     if (!this.active) return;
     this.lastMeta = meta;
     this.tracker.update(detections, performance.now());
   }
 
-  private project(box: { x: number; y: number; w: number; h: number }): Rect {
-    const meta = this.lastMeta;
-    if (!meta) return { x: 0, y: 0, w: 0, h: 0 };
+  private project(box: Box, meta: FrameMeta): Rect {
     if (meta.xr && this.env.isXR()) {
       const shift = headShift(meta.quat, this.env.headQuat());
       return projectBoxXR(box, meta.videoW / meta.videoH, this.env.calibration(), shift);

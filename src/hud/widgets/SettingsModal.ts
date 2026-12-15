@@ -30,6 +30,7 @@ const ROWS: Row[] = [
   { label: 'Monocolor lens', kind: 'toggle', key: 'monocolor' },
   { label: 'Lens colour', kind: 'color', key: 'monocolorColor', needsMonocolor: true },
   { label: 'Auto-scout', kind: 'toggle', key: 'autoScout' },
+  { label: 'Persistent tracking', kind: 'toggle', key: 'persistentTracking' },
   { label: 'Sounds', kind: 'toggle', key: 'sounds' },
   { label: 'Location', kind: 'toggle', key: 'location' },
   { label: 'Health', kind: 'toggle', key: 'health' },
@@ -38,6 +39,8 @@ const ROWS: Row[] = [
 
 /** Optional hint shown next to a setting, e.g. when it needs an XR restart. */
 export type RowNote = (key: BoolKey) => string | null;
+/** Point-to-align: called with a HUD point outside the calibration panel. */
+export type AlignHandler = (p: Point) => void;
 
 const PAD = 50;
 const PANEL_X = HUD_W / 2 - 520;
@@ -52,7 +55,7 @@ const BTN_H = 84;
 const RESET_CONFIRM_MS = 3000;
 
 // ---- Main page ----------------------------------------------------------------
-const PANEL_Y = 130;
+const PANEL_Y = 80;
 const ROW_TOP = PANEL_Y + 130;
 const FOOTER_Y = ROW_TOP + ROWS.length * ROW_H + 30;
 const PANEL: Rect = { x: PANEL_X, y: PANEL_Y, w: PANEL_WIDTH, h: FOOTER_Y + BTN_H + PAD - PANEL_Y };
@@ -99,7 +102,20 @@ const CAL_ROWS: { key: keyof Calibration; label: string; unit: string }[] = [
 const CAL_Y = 40;
 const CAL_ROW_TOP = CAL_Y + 100;
 const CAL_ROW_H = 76;
-const CAL_FOOTER_Y = CAL_ROW_TOP + CAL_ROWS.length * CAL_ROW_H + 16;
+/** Persistent tracking toggle sits under the steppers: it makes calibrating much easier. */
+const CAL_PERSIST_ROW: Rect = {
+  x: PANEL_X + 20,
+  y: CAL_ROW_TOP + CAL_ROWS.length * CAL_ROW_H,
+  w: PANEL_WIDTH - 40,
+  h: CAL_ROW_H,
+};
+export const CAL_PERSIST_TOGGLE: Rect = {
+  x: PANEL_X + PANEL_WIDTH - PAD - TOGGLE_W,
+  y: CAL_PERSIST_ROW.y + (CAL_ROW_H - TOGGLE_H) / 2,
+  w: TOGGLE_W,
+  h: TOGGLE_H,
+};
+const CAL_FOOTER_Y = CAL_PERSIST_ROW.y + CAL_ROW_H + 16;
 const CAL_PANEL: Rect = {
   x: PANEL_X,
   y: CAL_Y,
@@ -135,6 +151,7 @@ export class SettingsModal implements Widget {
   constructor(
     private readonly store: SettingsStore,
     private readonly rowNote: RowNote = () => null,
+    private readonly onAlign: AlignHandler = () => {},
   ) {}
 
   get visible(): boolean {
@@ -194,7 +211,15 @@ export class SettingsModal implements Widget {
   }
 
   private clickCalibrate(x: number, y: number): void {
-    // Clicks outside the compact panel are ignored: you're looking at the scene.
+    // Outside the compact panel: point-to-align on the person in the scene.
+    if (!inRect(x, y, CAL_PANEL)) {
+      this.onAlign({ x, y });
+      return;
+    }
+    if (inRect(x, y, CAL_PERSIST_ROW)) {
+      this.store.update({ persistentTracking: !this.store.get().persistentTracking });
+      return;
+    }
     if (inRect(x, y, CAL_DONE_BTN)) {
       this.page = 'main';
       return;
@@ -300,7 +325,7 @@ export class SettingsModal implements Widget {
     ctx.fillStyle = theme.soft;
     ctx.textAlign = 'right';
     ctx.fillText(
-      'Line the brackets up with a person',
+      'Point at the centre of the person + trigger',
       PANEL_X + PANEL_WIDTH - PAD,
       CAL_PANEL.y + 60,
     );
@@ -325,6 +350,13 @@ export class SettingsModal implements Widget {
       const text = `${value > 0 && key !== 'hfovDeg' ? '+' : ''}${value.toFixed(key === 'hfovDeg' ? 0 : 1)}${unit}`;
       ctx.fillText(text, (minus.x + minus.w + plus.x) / 2, cy);
     });
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `34px ${MONO_FONT}`;
+    ctx.fillStyle = theme.color;
+    ctx.fillText('Persistent tracking', PANEL_X + PAD, CAL_PERSIST_ROW.y + CAL_ROW_H / 2);
+    drawToggle(ctx, CAL_PERSIST_TOGGLE, this.store.get().persistentTracking, theme);
 
     drawButton(ctx, CAL_DEFAULTS_BTN, 'DEFAULTS', theme, this.hovering(CAL_DEFAULTS_BTN));
     drawButton(ctx, CAL_DONE_BTN, 'DONE', theme, this.hovering(CAL_DONE_BTN));

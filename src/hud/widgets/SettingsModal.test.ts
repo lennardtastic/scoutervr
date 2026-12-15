@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SettingsStore } from '../../state/settings';
 import {
+  CAL_PERSIST_TOGGLE,
   CAL_DEFAULTS_BTN,
   CAL_DONE_BTN,
   CALIBRATE_BTN,
@@ -18,8 +19,8 @@ const center = (r: { x: number; y: number; w: number; h: number }) =>
 // Row indices as declared in SettingsModal.
 const MONOCOLOR = 0;
 const COLOR = 1;
-const SOUNDS = 3;
-const HAND_TRACKING = 6;
+const SOUNDS = 4;
+const HAND_TRACKING = 7;
 
 describe('SettingsModal', () => {
   let store: SettingsStore;
@@ -106,8 +107,22 @@ describe('SettingsModal', () => {
       expect(store.get().calibration).toEqual(DEFAULT_SETTINGS.calibration);
     });
 
-    it('ignores clicks outside the panel and returns via Done', () => {
+    it('toggles persistent tracking', () => {
+      modal.onClick(...center(CAL_PERSIST_TOGGLE));
+      expect(store.get().persistentTracking).toBe(true);
+    });
+
+    it('sends clicks outside the panel to point-to-align and returns via Done', () => {
+      const aligned: { x: number; y: number }[] = [];
+      modal = new SettingsModal(
+        store,
+        () => null,
+        (p) => aligned.push(p),
+      );
+      modal.toggle();
+      modal.onClick(...center(CALIBRATE_BTN));
       modal.onClick(1000, 1000);
+      expect(aligned).toEqual([{ x: 1000, y: 1000 }]);
       expect(modal.open).toBe(true);
       modal.onClick(...center(CAL_DONE_BTN));
       expect(modal.page).toBe('main');

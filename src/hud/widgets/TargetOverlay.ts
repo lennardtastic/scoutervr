@@ -52,7 +52,9 @@ export class TargetOverlay implements Widget {
     // Brackets blink while ramping, glow solid once locked.
     const blink = phase === 'ramping' && Math.floor(this.now / 120) % 2 === 1;
     ctx.save();
-    ctx.globalAlpha = blink ? 0.45 : 1;
+    // Held (not currently detected) targets are drawn dimmer and dashed.
+    ctx.globalAlpha = t.held ? 0.5 : blink ? 0.45 : 1;
+    if (t.held) ctx.setLineDash([14, 10]);
     ctx.strokeStyle = theme.color;
     ctx.lineWidth = 6;
     ctx.shadowColor = theme.color;
@@ -88,7 +90,8 @@ export class TargetOverlay implements Widget {
 
     ctx.fillStyle = theme.soft;
     ctx.font = `600 24px ${MONO_FONT}`;
-    ctx.fillText(phase === 'locked' ? 'POWER LEVEL' : 'SCANNING…', rx, ry + 24);
+    const label = t.held ? 'HOLDING…' : phase === 'locked' ? 'POWER LEVEL' : 'SCANNING…';
+    ctx.fillText(label, rx, ry + 24);
 
     ctx.font = `56px ${SEGMENT_FONT}`;
     ctx.fillStyle = theme.dim;

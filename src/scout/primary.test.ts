@@ -57,4 +57,9 @@ describe('choosePrimary', () => {
     const choice = choosePrimary([{ id: 9, box: box(0.7, 0.25) }], 1, box(0.0, 0.25));
     expect(choice).toEqual({ id: 9, continued: false });
   });
+
+  it('with unlimited reach, always continues with the nearest person', () => {
+    const choice = choosePrimary([{ id: 9, box: box(0.7, 0.25) }], 1, box(0.0, 0.25), Infinity);
+    expect(choice).toEqual({ id: 9, continued: true });
+  });
 });
