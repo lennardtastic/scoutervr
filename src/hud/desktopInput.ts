@@ -20,8 +20,8 @@ export function clientToCanvas(
   return { x, y };
 }
 
-/** Mouse hover + click on the desktop HUD overlay. */
-export function attachDesktopInput(hud: Hud): void {
+/** Mouse hover + click on the desktop HUD overlay. `onHit` runs when a widget was clicked. */
+export function attachDesktopInput(hud: Hud, onHit: () => void = () => {}): void {
   const canvas = hud.canvas;
   canvas.style.pointerEvents = 'auto';
   const toCanvas = (e: MouseEvent) =>
@@ -35,6 +35,6 @@ export function attachDesktopInput(hud: Hud): void {
   canvas.addEventListener('pointerleave', () => hud.setPointers([]));
   canvas.addEventListener('click', (e) => {
     const p = toCanvas(e);
-    if (p) hud.click(p.x, p.y);
+    if (p && hud.click(p.x, p.y)) onHit();
   });
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Sfx } from './audio/sfx';
 import { CameraFeed } from './camera/feed';
 import { LocationService } from './geo/location';
 import { attachDesktopInput } from './hud/desktopInput';
@@ -14,6 +15,7 @@ import { SettingsButton } from './hud/widgets/SettingsButton';
 import { SettingsModal } from './hud/widgets/SettingsModal';
 import { setThemeColor } from './hud/theme';
 import { Lens } from './render/lens';
+import { RAMP_MS } from './scout/powerLevel';
 import { Scout } from './scout/Scout';
 import { LENS_COLORS, SettingsStore } from './state/settings';
 import { HealthModel } from './state/health';
@@ -64,6 +66,12 @@ const healthBar = hud.add(new HealthBar(health));
 
 const settings = new SettingsStore();
 
+// Sound: synthesized scouter effects. Audio may only start after a user gesture.
+const sfx = new Sfx(document.baseURI, RAMP_MS / 1000);
+for (const type of ['pointerdown', 'keydown'] as const) {
+  window.addEventListener(type, () => sfx.unlock(), { capture: true });
+}
+
 // Auto-scout: camera → detector worker → tracker → power readings.
 const scout = new Scout(
   cameraFeed,
@@ -75,7 +83,9 @@ const scout = new Scout(
   {
     // A 9000 reading is a shock to the system (at most one hit per 1.5 s, so a crowd
     // locking at once doesn't wipe out the bar).
+    onRampStart: () => sfx.play('ramp'),
     onLock: () => {
+      sfx.play('lock');
       if (settings.get().health && health.timeSinceHit > 1.5) health.hit(0.08);
     },
   },
@@ -85,8 +95,11 @@ hud.add(new TargetOverlay(scout));
 hud.add(new ScanButton(scout, () => scout.scan(performance.now())));
 
 // Input: controller rays (+ hand pinch when enabled) in XR, mouse on desktop.
-const xrInput = new XRPointerInput(renderer, scene, hud.mesh, (p) => hud.click(p.x, p.y));
-attachDesktopInput(hud);
+const xrInput = new XRPointerInput(renderer, scene, hud.mesh, (p) => {
+  sfx.unlock(); // an XR select is a user gesture too
+  if (hud.click(p.x, p.y)) sfx.play('click');
+});
+attachDesktopInput(hud, () => sfx.play('click'));
 
 /** Whether the running XR session requested hand tracking (null: not in XR). */
 let sessionHands: boolean | null = null;
@@ -111,6 +124,8 @@ settings.subscribe((s) => {
   healthBar.visible = s.health;
   scout.setAutoMode(s.autoScout);
   xrInput.allowHands = s.handTracking;
+  sfx.enabled = s.sounds;
+  if (!s.sounds) sfx.stopRamp();
 });
 
 const status = document.createElement('div');
