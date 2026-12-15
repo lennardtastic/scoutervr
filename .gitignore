@@ -4,3 +4,4 @@ dist/
 *.local
 public/sfx/*
 !public/sfx/.gitkeep
+public/mediapipe/

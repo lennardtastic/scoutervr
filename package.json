@@ -4,7 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "vendor": "node scripts/vendor-mediapipe.mjs",
+    "predev": "npm run vendor",
     "dev": "vite --host",
+    "prebuild": "npm run vendor",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
@@ -13,6 +16,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
