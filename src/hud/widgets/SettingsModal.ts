@@ -1,4 +1,10 @@
 import {
+  CALIBRATION_LIMITS,
+  clampCalibration,
+  DEFAULT_CALIBRATION,
+  type Calibration,
+} from '../../scout/calibration';
+import {
   LENS_COLOR_NAMES,
   LENS_COLORS,
   type Settings,
@@ -29,28 +35,40 @@ const ROWS: Row[] = [
   { label: 'Health', kind: 'toggle', key: 'health' },
 ];
 
-const PANEL: Rect = { x: HUD_W / 2 - 520, y: 130, w: 1040, h: 900 };
-const ROW_TOP = PANEL.y + 130;
-const ROW_H = 84;
 const PAD = 50;
+const PANEL_X = HUD_W / 2 - 520;
+const PANEL_WIDTH = 1040;
+const ROW_H = 84;
 const TOGGLE_W = 130;
 const TOGGLE_H = 54;
 const SWATCH = 58;
 const SWATCH_GAP = 18;
-const FOOTER_Y = ROW_TOP + ROWS.length * ROW_H + 30;
-export const RESET_BTN: Rect = { x: PANEL.x + PAD, y: FOOTER_Y, w: 440, h: 84 };
-export const CLOSE_BTN: Rect = { x: PANEL.x + PANEL.w - PAD - 260, y: FOOTER_Y, w: 260, h: 84 };
+const BTN_H = 84;
 /** Reset needs a second click within this window. */
 const RESET_CONFIRM_MS = 3000;
 
+// ---- Main page ----------------------------------------------------------------
+const PANEL_Y = 130;
+const ROW_TOP = PANEL_Y + 130;
+const FOOTER_Y = ROW_TOP + ROWS.length * ROW_H + 30;
+const PANEL: Rect = { x: PANEL_X, y: PANEL_Y, w: PANEL_WIDTH, h: FOOTER_Y + BTN_H + PAD - PANEL_Y };
+export const RESET_BTN: Rect = { x: PANEL_X + PAD, y: FOOTER_Y, w: 330, h: BTN_H };
+export const CALIBRATE_BTN: Rect = { x: PANEL_X + PAD + 360, y: FOOTER_Y, w: 280, h: BTN_H };
+export const CLOSE_BTN: Rect = {
+  x: PANEL_X + PANEL_WIDTH - PAD - 230,
+  y: FOOTER_Y,
+  w: 230,
+  h: BTN_H,
+};
+
 export function rowRect(i: number): Rect {
-  return { x: PANEL.x + 20, y: ROW_TOP + i * ROW_H, w: PANEL.w - 40, h: ROW_H };
+  return { x: PANEL_X + 20, y: ROW_TOP + i * ROW_H, w: PANEL_WIDTH - 40, h: ROW_H };
 }
 
 function toggleRect(i: number): Rect {
   const r = rowRect(i);
   return {
-    x: PANEL.x + PANEL.w - PAD - TOGGLE_W,
+    x: PANEL_X + PANEL_WIDTH - PAD - TOGGLE_W,
     y: r.y + (ROW_H - TOGGLE_H) / 2,
     w: TOGGLE_W,
     h: TOGGLE_H,
@@ -61,16 +79,51 @@ export function swatchRect(row: number, index: number): Rect {
   const r = rowRect(row);
   const total = LENS_COLOR_NAMES.length * SWATCH + (LENS_COLOR_NAMES.length - 1) * SWATCH_GAP;
   return {
-    x: PANEL.x + PANEL.w - PAD - total + index * (SWATCH + SWATCH_GAP),
+    x: PANEL_X + PANEL_WIDTH - PAD - total + index * (SWATCH + SWATCH_GAP),
     y: r.y + (ROW_H - SWATCH) / 2,
     w: SWATCH,
     h: SWATCH,
   };
 }
 
-/** Modal settings panel. While open it captures all pointer input. */
+// ---- Calibration page: a compact panel at the top, so people stay visible below ----
+const CAL_ROWS: { key: keyof Calibration; label: string; unit: string }[] = [
+  { key: 'hfovDeg', label: 'Camera FOV', unit: '°' },
+  { key: 'offsetXDeg', label: 'Offset X (→)', unit: '°' },
+  { key: 'offsetYDeg', label: 'Offset Y (↑)', unit: '°' },
+];
+const CAL_Y = 40;
+const CAL_ROW_TOP = CAL_Y + 100;
+const CAL_ROW_H = 76;
+const CAL_FOOTER_Y = CAL_ROW_TOP + CAL_ROWS.length * CAL_ROW_H + 16;
+const CAL_PANEL: Rect = {
+  x: PANEL_X,
+  y: CAL_Y,
+  w: PANEL_WIDTH,
+  h: CAL_FOOTER_Y + 72 + 30 - CAL_Y,
+};
+const STEP_W = 90;
+const STEP_H = 60;
+export const CAL_DEFAULTS_BTN: Rect = { x: PANEL_X + PAD, y: CAL_FOOTER_Y, w: 300, h: 72 };
+export const CAL_DONE_BTN: Rect = {
+  x: PANEL_X + PANEL_WIDTH - PAD - 230,
+  y: CAL_FOOTER_Y,
+  w: 230,
+  h: 72,
+};
+
+export function stepperRect(row: number, dir: -1 | 1): Rect {
+  const y = CAL_ROW_TOP + row * CAL_ROW_H + (CAL_ROW_H - STEP_H) / 2;
+  const plusX = PANEL_X + PANEL_WIDTH - PAD - STEP_W;
+  return { x: dir === 1 ? plusX : plusX - 200 - STEP_W, y, w: STEP_W, h: STEP_H };
+}
+
+type Page = 'main' | 'calibrate';
+
+/** Modal settings panel (with a calibration sub-page). While open it captures all input. */
 export class SettingsModal implements Widget {
   open = false;
+  page: Page = 'main';
   hover: Point | null = null;
   private resetArmedAt = -Infinity;
   private now = 0;
@@ -83,6 +136,7 @@ export class SettingsModal implements Widget {
 
   toggle(): void {
     this.open = !this.open;
+    this.page = 'main';
     this.resetArmedAt = -Infinity;
   }
 
@@ -95,12 +149,17 @@ export class SettingsModal implements Widget {
   }
 
   onClick(x: number, y: number): void {
-    if (!inRect(x, y, PANEL)) {
+    if (this.page === 'calibrate') this.clickCalibrate(x, y);
+    else this.clickMain(x, y);
+  }
+
+  private clickMain(x: number, y: number): void {
+    if (!inRect(x, y, PANEL) || inRect(x, y, CLOSE_BTN)) {
       this.toggle();
       return;
     }
-    if (inRect(x, y, CLOSE_BTN)) {
-      this.toggle();
+    if (inRect(x, y, CALIBRATE_BTN)) {
+      this.page = 'calibrate';
       return;
     }
     if (inRect(x, y, RESET_BTN)) {
@@ -127,36 +186,68 @@ export class SettingsModal implements Widget {
     });
   }
 
+  private clickCalibrate(x: number, y: number): void {
+    // Clicks outside the compact panel are ignored: you're looking at the scene.
+    if (inRect(x, y, CAL_DONE_BTN)) {
+      this.page = 'main';
+      return;
+    }
+    const cal = this.store.get().calibration;
+    if (inRect(x, y, CAL_DEFAULTS_BTN)) {
+      this.store.update({ calibration: { ...DEFAULT_CALIBRATION } });
+      return;
+    }
+    CAL_ROWS.forEach(({ key }, i) => {
+      for (const dir of [-1, 1] as const) {
+        if (!inRect(x, y, stepperRect(i, dir))) continue;
+        const value = clampCalibration(key, cal[key] + dir * CALIBRATION_LIMITS[key].step);
+        this.store.update({ calibration: { ...cal, [key]: value } });
+      }
+    });
+  }
+
   private get resetArmed(): boolean {
     return this.now - this.resetArmedAt < RESET_CONFIRM_MS;
   }
 
   draw(ctx: CanvasRenderingContext2D, theme: Theme): void {
-    const s = this.store.get();
-    const hover = this.hover;
+    if (this.page === 'calibrate') this.drawCalibrate(ctx, theme);
+    else this.drawMain(ctx, theme);
+  }
 
-    // Dim the rest of the HUD, then the panel itself.
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(0, 0, HUD_W, HUD_H);
+  private drawPanel(ctx: CanvasRenderingContext2D, theme: Theme, r: Rect, title: string): void {
     ctx.fillStyle = 'rgba(0,0,0,0.82)';
-    ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+    ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.lineWidth = 4;
     ctx.strokeStyle = theme.color;
     ctx.shadowColor = theme.color;
     ctx.shadowBlur = 16;
-    ctx.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.shadowBlur = 0;
 
     ctx.fillStyle = theme.color;
     ctx.font = `700 44px ${MONO_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('SCOUTER SETTINGS', PANEL.x + PAD, PANEL.y + 70);
+    ctx.fillText(title, r.x + PAD, r.y + 60);
+  }
+
+  private hovering(r: Rect): boolean {
+    return !!this.hover && inRect(this.hover.x, this.hover.y, r);
+  }
+
+  private drawMain(ctx: CanvasRenderingContext2D, theme: Theme): void {
+    const s = this.store.get();
+
+    // Dim the rest of the HUD, then the panel itself.
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, HUD_W, HUD_H);
+    this.drawPanel(ctx, theme, PANEL, 'SCOUTER SETTINGS');
 
     ROWS.forEach((row, i) => {
       const r = rowRect(i);
       const enabled = !row.needsMonocolor || s.monocolor;
-      if (enabled && hover && inRect(hover.x, hover.y, r)) {
+      if (enabled && this.hovering(r)) {
         ctx.fillStyle = theme.dim;
         ctx.fillRect(r.x, r.y + 4, r.w, r.h - 8);
       }
@@ -164,7 +255,8 @@ export class SettingsModal implements Widget {
       ctx.fillStyle = theme.color;
       ctx.font = `34px ${MONO_FONT}`;
       ctx.textAlign = 'left';
-      ctx.fillText(row.label, PANEL.x + PAD + (row.needsMonocolor ? 30 : 0), r.y + ROW_H / 2);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.label, PANEL_X + PAD + (row.needsMonocolor ? 30 : 0), r.y + ROW_H / 2);
       ctx.globalAlpha = 1;
 
       if (row.kind === 'toggle') {
@@ -179,9 +271,48 @@ export class SettingsModal implements Widget {
       RESET_BTN,
       this.resetArmed ? 'CONFIRM RESET?' : 'RESET SETTINGS',
       theme,
-      !!hover && inRect(hover.x, hover.y, RESET_BTN),
+      this.hovering(RESET_BTN),
     );
-    drawButton(ctx, CLOSE_BTN, 'CLOSE', theme, !!hover && inRect(hover.x, hover.y, CLOSE_BTN));
+    drawButton(ctx, CALIBRATE_BTN, 'CALIBRATE', theme, this.hovering(CALIBRATE_BTN));
+    drawButton(ctx, CLOSE_BTN, 'CLOSE', theme, this.hovering(CLOSE_BTN));
+  }
+
+  private drawCalibrate(ctx: CanvasRenderingContext2D, theme: Theme): void {
+    const cal = this.store.get().calibration;
+    this.drawPanel(ctx, theme, CAL_PANEL, 'CALIBRATION');
+
+    ctx.font = `24px ${MONO_FONT}`;
+    ctx.fillStyle = theme.soft;
+    ctx.textAlign = 'right';
+    ctx.fillText(
+      'Line the brackets up with a person',
+      PANEL_X + PANEL_WIDTH - PAD,
+      CAL_PANEL.y + 60,
+    );
+
+    CAL_ROWS.forEach(({ key, label, unit }, i) => {
+      const cy = CAL_ROW_TOP + i * CAL_ROW_H + CAL_ROW_H / 2;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `34px ${MONO_FONT}`;
+      ctx.fillStyle = theme.color;
+      ctx.fillText(label, PANEL_X + PAD, cy);
+
+      const minus = stepperRect(i, -1);
+      const plus = stepperRect(i, 1);
+      drawButton(ctx, minus, '−', theme, this.hovering(minus));
+      drawButton(ctx, plus, '+', theme, this.hovering(plus));
+
+      ctx.textAlign = 'center';
+      ctx.font = `600 34px ${MONO_FONT}`;
+      ctx.fillStyle = theme.color;
+      const value = cal[key];
+      const text = `${value > 0 && key !== 'hfovDeg' ? '+' : ''}${value.toFixed(key === 'hfovDeg' ? 0 : 1)}${unit}`;
+      ctx.fillText(text, (minus.x + minus.w + plus.x) / 2, cy);
+    });
+
+    drawButton(ctx, CAL_DEFAULTS_BTN, 'DEFAULTS', theme, this.hovering(CAL_DEFAULTS_BTN));
+    drawButton(ctx, CAL_DONE_BTN, 'DONE', theme, this.hovering(CAL_DONE_BTN));
   }
 
   private drawSwatches(

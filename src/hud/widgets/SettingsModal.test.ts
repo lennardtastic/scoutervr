@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SettingsStore } from '../../state/settings';
-import { CLOSE_BTN, RESET_BTN, rowRect, SettingsModal, swatchRect } from './SettingsModal';
+import {
+  CAL_DEFAULTS_BTN,
+  CAL_DONE_BTN,
+  CALIBRATE_BTN,
+  CLOSE_BTN,
+  RESET_BTN,
+  rowRect,
+  SettingsModal,
+  stepperRect,
+  swatchRect,
+} from './SettingsModal';
 
 const center = (r: { x: number; y: number; w: number; h: number }) =>
   [r.x + r.w / 2, r.y + r.h / 2] as const;
@@ -66,5 +76,35 @@ describe('SettingsModal', () => {
     modal.toggle();
     modal.onClick(5, 5);
     expect(modal.open).toBe(false);
+  });
+
+  describe('calibration page', () => {
+    beforeEach(() => modal.onClick(...center(CALIBRATE_BTN)));
+
+    it('opens from the main page', () => {
+      expect(modal.page).toBe('calibrate');
+    });
+
+    it('steps values with +/- and clamps them', () => {
+      modal.onClick(...center(stepperRect(0, 1))); // FOV +2
+      expect(store.get().calibration.hfovDeg).toBe(82);
+      modal.onClick(...center(stepperRect(1, -1))); // X -0.5
+      expect(store.get().calibration.offsetXDeg).toBe(-0.5);
+      for (let i = 0; i < 100; i++) modal.onClick(...center(stepperRect(0, 1)));
+      expect(store.get().calibration.hfovDeg).toBe(120);
+    });
+
+    it('restores default calibration', () => {
+      modal.onClick(...center(stepperRect(2, 1)));
+      modal.onClick(...center(CAL_DEFAULTS_BTN));
+      expect(store.get().calibration).toEqual(DEFAULT_SETTINGS.calibration);
+    });
+
+    it('ignores clicks outside the panel and returns via Done', () => {
+      modal.onClick(1000, 1000);
+      expect(modal.open).toBe(true);
+      modal.onClick(...center(CAL_DONE_BTN));
+      expect(modal.page).toBe('main');
+    });
   });
 });

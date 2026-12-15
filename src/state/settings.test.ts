@@ -43,6 +43,15 @@ describe('sanitizeSettings', () => {
   });
 });
 
+describe('calibration sanitizing', () => {
+  it('clamps, snaps and fills in calibration values', () => {
+    const s = sanitizeSettings({
+      calibration: { hfovDeg: 500, offsetXDeg: 1.26, offsetYDeg: 'x' },
+    });
+    expect(s.calibration).toEqual({ hfovDeg: 120, offsetXDeg: 1.5, offsetYDeg: 0 });
+  });
+});
+
 describe('SettingsStore', () => {
   it('defaults to green monocolor off, auto-scout on', () => {
     const s = new SettingsStore(new MemoryStorage()).get();

@@ -1,21 +1,9 @@
 import { HUD_H, HUD_W, PANEL_H, PANEL_W, RADIUS } from '../hud/Hud';
 import type { Rect } from '../hud/ui';
+import type { Calibration } from './calibration';
 import type { Box } from './types';
 
-/** Maps the headset camera image onto the eye's view. Tuned by hand per device. */
-export interface Calibration {
-  /** Horizontal field of view of the camera image (degrees). */
-  hfovDeg: number;
-  /** Extra yaw / pitch applied to detections (degrees; +x right, +y up). */
-  offsetXDeg: number;
-  offsetYDeg: number;
-}
-
-export const DEFAULT_CALIBRATION: Readonly<Calibration> = Object.freeze({
-  hfovDeg: 80,
-  offsetXDeg: 0,
-  offsetYDeg: 0,
-});
+export { DEFAULT_CALIBRATION, type Calibration } from './calibration';
 
 /** Head rotation since the frame was captured, as an angular shift (radians). */
 export interface AngularShift {

@@ -1,3 +1,5 @@
+import { clampCalibration, DEFAULT_CALIBRATION, type Calibration } from '../scout/calibration';
+
 /** Lens colours from the different scouter models in the anime. */
 export const LENS_COLORS = {
   green: '#39ff6a',
@@ -20,6 +22,8 @@ export interface Settings {
   sounds: boolean;
   location: boolean;
   health: boolean;
+  /** Camera → view alignment for scout brackets in XR. */
+  calibration: Calibration;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -29,6 +33,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   sounds: true,
   location: true,
   health: true,
+  calibration: DEFAULT_CALIBRATION,
 });
 
 export const STORAGE_KEY = 'scoutervr.settings.v1';
@@ -43,12 +48,24 @@ export function sanitizeSettings(raw: unknown): Settings {
   const r = raw as Record<string, unknown>;
   for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
     const value = r[key];
-    if (key === 'monocolorColor') {
+    if (key === 'calibration') {
+      out.calibration = sanitizeCalibration(value);
+    } else if (key === 'monocolorColor') {
       if (typeof value === 'string' && value in LENS_COLORS)
         out.monocolorColor = value as LensColor;
     } else if (typeof value === 'boolean') {
-      out[key] = value;
+      (out as unknown as Record<string, boolean>)[key] = value;
     }
+  }
+  return out;
+}
+
+function sanitizeCalibration(raw: unknown): Calibration {
+  const out: Calibration = { ...DEFAULT_CALIBRATION };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of Object.keys(out) as (keyof Calibration)[]) {
+    const v = (raw as Record<string, unknown>)[key];
+    if (typeof v === 'number' && Number.isFinite(v)) out[key] = clampCalibration(key, v);
   }
   return out;
 }

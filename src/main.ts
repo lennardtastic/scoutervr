@@ -14,7 +14,6 @@ import { SettingsButton } from './hud/widgets/SettingsButton';
 import { SettingsModal } from './hud/widgets/SettingsModal';
 import { setThemeColor } from './hud/theme';
 import { Lens } from './render/lens';
-import { DEFAULT_CALIBRATION } from './scout/projection';
 import { Scout } from './scout/Scout';
 import { LENS_COLORS, SettingsStore } from './state/settings';
 import { HealthModel } from './state/health';
@@ -71,7 +70,7 @@ const scout = new Scout(
   {
     isXR: () => renderer.xr.isPresenting,
     headQuat: () => camera.quaternion.toArray(),
-    calibration: () => DEFAULT_CALIBRATION,
+    calibration: () => settings.get().calibration,
   },
   {
     // A 9000 reading is a shock to the system (at most one hit per 1.5 s, so a crowd
