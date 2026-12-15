@@ -10,6 +10,8 @@ export default defineConfig(({ command }) => ({
   // Set NO_SSL=1 when using `adb reverse` + http://localhost instead.
   plugins: command === 'serve' && !process.env.NO_SSL ? [basicSsl()] : [],
   server: { host: true, port: 5173 },
+  // The detector worker must stay an ES module (MediaPipe loads its WASM via import()).
+  worker: { format: 'es' },
   build: {
     rolldownOptions: {
       input: {
