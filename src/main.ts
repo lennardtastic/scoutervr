@@ -7,6 +7,10 @@ import { Clock } from './hud/widgets/Clock';
 import { Frame } from './hud/widgets/Frame';
 import { GpsReadout } from './hud/widgets/GpsReadout';
 import { HealthBar } from './hud/widgets/HealthBar';
+import { SettingsButton } from './hud/widgets/SettingsButton';
+import { SettingsModal } from './hud/widgets/SettingsModal';
+import { setThemeColor } from './hud/theme';
+import { LENS_COLORS, SettingsStore } from './state/settings';
 import { HealthModel } from './state/health';
 import { XRPointerInput } from './xr/input';
 import { createEnterButton, detectXRSupport } from './xr/session';
@@ -33,11 +37,25 @@ void loadHudFonts();
 
 // Ask for location up front, before entering XR, so the permission prompt is shown in 2D.
 const location = new LocationService();
-location.start();
-hud.add(new GpsReadout(location));
+const gps = hud.add(new GpsReadout(location));
 
 const health = new HealthModel();
-hud.add(new HealthBar(health));
+const healthBar = hud.add(new HealthBar(health));
+
+// Settings: gear button + modal (added last so the modal is on top).
+const settings = new SettingsStore();
+const modal = new SettingsModal(settings);
+hud.add(new SettingsButton(() => modal.toggle()));
+hud.add(modal);
+
+settings.subscribe((s) => {
+  // The HUD takes on the lens colour while monocolor is on; classic green otherwise.
+  setThemeColor(s.monocolor ? LENS_COLORS[s.monocolorColor] : LENS_COLORS.green);
+  if (s.location) location.start();
+  else location.stop();
+  gps.visible = s.location;
+  healthBar.visible = s.health;
+});
 
 // Desktop debug: press H to take a hit (scans will drive this in Phase 4).
 window.addEventListener('keydown', (e) => {
